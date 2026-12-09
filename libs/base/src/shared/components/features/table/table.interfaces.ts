@@ -91,6 +91,8 @@ export interface TableColumn<T> {
   filterable?: TableColumnFilter;
   class?: string;
   dynamicClass?: (value: any, row: T) => string;
+  // when it returns a truthy string, it is used as the cell's native tooltip instead of the cell value
+  tooltip?: (value: any, row: T) => string | null | undefined;
   transform?: (value: any, row: T, transformFn: (value: any) => any) => any;
   transform$?: (value: any, row: T, transformFn: (value: any) => any) => Observable<any>;
   hide?: boolean | ((value: any, row: T) => boolean);
