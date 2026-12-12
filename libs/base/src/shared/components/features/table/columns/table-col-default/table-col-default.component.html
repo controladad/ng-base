@@ -111,7 +111,7 @@
 
 <ng-template #CellValue let-row="row" let-col="col">
   @let value = row.data[col.prop].value$ ? (row.data[col.prop].value$ | async) : row.data[col.prop].value;
-  <span [title]="value">
+  <span [title]="col.tooltip?.(value, row.originalItem) || value">
     @if (value | typeOf: 'array') {
       <span class="flex flex-wrap" [style.min-width]="value.length > 3 ? '12rem' : value.length > 2 ? '10rem' : '8rem'">
         @for (i of value; let last = $last; track i) {
