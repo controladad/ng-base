@@ -40,7 +40,15 @@ import { formControl, FormControlExtended } from '@al00x/forms';
 import { CacButtonComponent } from '../button';
 
 export type FieldInputType = 'text' | 'password' | 'password-eye' | 'number' | 'number-nobtn' | 'time';
-export type FieldControlType = 'input' | 'date' | 'datetime' | 'textarea' | 'select' | 'rich-text' | 'file';
+export type FieldControlType =
+  | 'input'
+  | 'date'
+  | 'datetime'
+  | 'textarea'
+  | 'select'
+  | 'tree-select'
+  | 'rich-text'
+  | 'file';
 export type FieldAppearanceType = 'outlined' | 'simple' | 'compact';
 export type FieldMaskType = 'time';
 export type FieldFloatLabelType = 'always' | 'auto';
@@ -139,6 +147,15 @@ export class CacFieldComponent<T> implements OnInit, AfterViewInit, OnDestroy, O
   overrideFloatLabel = signal<FieldFloatLabelType | undefined>(undefined);
 
   protected tempControl = formControl();
+
+  protected get isSelectControl() {
+    return this.controlType === 'select' || this.controlType === 'tree-select';
+  }
+
+  // tree-select reuses the select input markup; only the popover behaviour differs.
+  protected get fieldInputKind(): FieldControlType {
+    return this.isSelectControl ? 'select' : this.controlType;
+  }
 
   constructor(private cdr: ChangeDetectorRef) {}
 
@@ -266,7 +283,7 @@ export class CacFieldComponent<T> implements OnInit, AfterViewInit, OnDestroy, O
   }
 
   protected onFormFieldClick() {
-    if (this.controlType === 'select') {
+    if (this.isSelectControl) {
       setTimeout(() => {
         this.focus();
       }, 1);

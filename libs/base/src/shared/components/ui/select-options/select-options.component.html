@@ -7,8 +7,8 @@
       (click)="$event.stopPropagation()"
       (keydown)="onFilterKeyDown($event)"
       tabindex="0"
-      >
-      @if (searchable) {
+    >
+      @if (searchable || tree) {
         <div class="filter-input pe-4">
           <mat-icon svgIcon="search"></mat-icon>
           <input
@@ -17,7 +17,7 @@
             (keydown)="onFilterKeyDown($event)"
             class="unicode-normal"
             [placeholder]="optional ? SEARCH_OR_ADD_TEXT : SEARCH_TEXT"
-            />
+          />
         </div>
       }
 
@@ -62,7 +62,7 @@
                 class="bg-transparent pointer-events-none flex flex-col items-center justify-center default-info-item"
                 (keydown.enter)="close()"
                 mat-menu-item
-                >
+              >
                 {{ LOADING_TEXT }}
               </div>
             </div>
@@ -75,7 +75,7 @@
                   class="bg-transparent pointer-events-none default-info-item"
                   (keydown.enter)="close()"
                   mat-menu-item
-                  >
+                >
                   {{ NO_ITEMS_AVAILABLE_TEXT }}
                 </div>
               </div>
@@ -86,20 +86,21 @@
                   class="option-item"
                   [class.option-selected]="currentItemControl.value?.value === item.value && !multiple"
                   [class.option-focused]="currentFocusIndex() === index"
-                  (click)="selectItem(item, $event)"
-                  >
+                  [class.option-disabled]="tree && !!item.disabled"
+                  [disabled]="tree && !!item.disabled"
+                  [style.padding-inline-start]="itemIndent(item)"
+                  [attr.data-depth]="item.depth ?? 0"
+                  [attr.aria-expanded]="tree && item.children?.length && !isFiltering() ? isExpanded(item) : null"
+                  (click)="onItemClick(item, $event)"
+                >
                   <div class="flex items-center gap-4">
                     @if (showIcons) {
                       <div
                         class="rounded-full flex items-center justify-center w-14 h-14 overflow-hidden"
                         [class.bg-gray-200]="item.type !== 'selectAll'"
-                        >
+                      >
                         @if (item.icon && item.type !== 'selectAll') {
-                          <img
-                            class="w-full object-cover"
-                            [src]="item.icon"
-                            alt=""
-                            />
+                          <img class="w-full object-cover" [src]="item.icon" alt="" />
                         }
                         @if (item.type === 'selectAll') {
                           <mat-icon [svgIcon]="'people'"></mat-icon>
@@ -110,10 +111,14 @@
                       {{ item.optional ? '"' : '' }} {{ item.label }} {{ item.optional ? '"' : '' }}
                     </span>
                     <div class="flex-1"><!-- --></div>
+                    @if (tree && item.children?.length && !isFiltering()) {
+                      <span class="tree-toggle" aria-hidden="true">{{ isExpanded(item) ? '−' : '+' }}</span>
+                    }
                     @if (multiple && item.type === undefined) {
                       <cac-checkbox
                         class="pointer-events-none"
-                        [checked]="_selectionModel.selectedIds()[item.label]"
+                        [checked]="_selectionModel.isSelected(item)"
+                        [indeterminate]="isIndeterminate(item)"
                       ></cac-checkbox>
                     }
                     @if (item.type === 'selectAll') {

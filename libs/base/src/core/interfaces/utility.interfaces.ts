@@ -11,6 +11,10 @@ export interface ItemRecord<T, U = unknown> {
   category?: number | string;
   // is used for searching and filtering (in addition to label)
   additionalData?: string;
+  // Text shown in a closed single-value tree-select field when it differs from the item label.
+  displayLabel?: string;
+  // Nested items rendered by tree-select.
+  children?: ItemRecord<T, U>[];
 }
 
 export type ItemRecords$<T, U = unknown> = Observable<ItemRecord<T, U>[] | undefined> | ItemRecord<T, U>[];

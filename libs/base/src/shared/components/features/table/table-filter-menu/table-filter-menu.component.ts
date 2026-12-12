@@ -112,18 +112,33 @@ export class CacTableFilterMenuComponent<T> implements OnInit, AfterViewInit {
     this.filterModel.set(
       this.column,
       columnFilters
-        .map((t) => ({
-          key: t.key,
-          type: t.type,
-          value: controls[t.key ?? t.type].value,
-          displayText: (controls[t.key ?? t.type] as FormControlExtended).displayText,
-          controlType: t.controlType,
-        }))
+        .map((t) => {
+          const control = controls[t.key ?? t.type] as FormControlExtended;
+          return {
+            key: t.key,
+            type: t.type,
+            value: control.value,
+            displayText: this.chipDisplayText(control),
+            controlType: t.controlType,
+          };
+        })
         .filter((t) => t.value !== undefined && t.value !== null),
     );
 
     this.trigger.closeMenu();
     this.onSubmit.emit();
+  }
+
+  // Chips list the selected items so tree-select shows display labels (full Location paths)
+  // instead of the closed field's "N selected" summary.
+  private chipDisplayText(control: FormControlExtended) {
+    const selectedItems = control.selectedItems;
+    if (!selectedItems?.length) return control.displayText;
+
+    return selectedItems
+      .map((item) => item.displayLabel ?? item.label)
+      .filter((text) => !!text)
+      .join(', ');
   }
 
   cancel() {

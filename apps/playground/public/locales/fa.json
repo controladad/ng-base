@@ -85,6 +85,7 @@
     "base.ui.select.searchOrAddValue": "مقداری را اضافه یا جستجو کنید...",
     "base.ui.select.search": "جستجو در موارد ...",
     "base.ui.select.nItemsSelected": "مورد انتخاب شده",
+    "base.ui.treeSelect.nSelected": "{$count} مورد انتخاب شده",
     "base.ui.select.chooseOptionalValue": "انتخاب مقدار اختیاری:",
     "base.ui.select.loading": "در حال بارگذاری..",
     "base.ui.select.noItemsAvailable": "آیتمی موجود نیست.",

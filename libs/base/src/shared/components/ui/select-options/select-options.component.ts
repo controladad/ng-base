@@ -37,11 +37,7 @@ import { OverlayRef } from '@angular/cdk/overlay';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { CacCheckboxComponent } from '../checkbox';
-import {
-  ArrayHelper,
-  ItemRecord,
-  ItemRecords$
-} from '../../../../core';
+import { ArrayHelper, ItemRecord, ItemRecords$ } from '../../../../core';
 import { SelectionModel } from '../../../classes';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { CacChipsGroupComponent } from '../chips-group';
@@ -51,6 +47,8 @@ import { formControl, FormControlExtended, isFormControlExtended } from '@al00x/
 interface SelectItem<T> extends ItemRecord<T> {
   optional?: boolean;
   type?: 'selectAll';
+  // Depth in the tree-select hierarchy (0 for top-level items).
+  depth?: number;
 }
 
 // Min is used when the given items are Array
@@ -73,21 +71,20 @@ const FILTER_DEBOUNCE_MAX = 250;
     MatButtonModule,
     MatButtonToggleModule,
     CacChipsGroupComponent,
-    CacChipsComponent
-],
+    CacChipsComponent,
+  ],
   templateUrl: './select-options.component.html',
   styleUrls: ['./select-options.component.scss'],
 })
 export class CacSelectOptionsComponent<T> implements OnChanges, AfterViewInit, OnDestroy {
   destroyRef = inject(DestroyRef);
 
-
-  readonly SEARCH_OR_ADD_TEXT = $localize`:@@base.ui.select.searchOrAddValue:Search Or Add A Value...`
-  readonly SEARCH_TEXT = $localize`:@@base.ui.select.search:Search In Items ...`
-  readonly N_ITEMS_SELECTED_TEXT = $localize`:@@base.ui.select.nItemsSelected:Item(s) Selected`
-  readonly CHOOSE_OPTIONAL_VALUE_TEXT = $localize`:@@base.ui.select.chooseOptionalValue:Choose Optional Value:`
-  readonly LOADING_TEXT = $localize`:@@base.ui.select.loading:Loading..`
-  readonly NO_ITEMS_AVAILABLE_TEXT = $localize`:@@base.ui.select.noItemsAvailable:No Matching Items Found.`
+  readonly SEARCH_OR_ADD_TEXT = $localize`:@@base.ui.select.searchOrAddValue:Search Or Add A Value...`;
+  readonly SEARCH_TEXT = $localize`:@@base.ui.select.search:Search In Items ...`;
+  readonly N_ITEMS_SELECTED_TEXT = $localize`:@@base.ui.select.nItemsSelected:Item(s) Selected`;
+  readonly CHOOSE_OPTIONAL_VALUE_TEXT = $localize`:@@base.ui.select.chooseOptionalValue:Choose Optional Value:`;
+  readonly LOADING_TEXT = $localize`:@@base.ui.select.loading:Loading..`;
+  readonly NO_ITEMS_AVAILABLE_TEXT = $localize`:@@base.ui.select.noItemsAvailable:No Matching Items Found.`;
 
   @ViewChild('Trigger') trigger!: MatMenuTrigger;
   @ViewChild('Wrapper') wrapperEl!: ElementRef<HTMLDivElement>;
@@ -106,6 +103,8 @@ export class CacSelectOptionsComponent<T> implements OnChanges, AfterViewInit, O
   @Input() multiple?: boolean;
   @Input() showIcons?: boolean;
   @Input() categories?: ItemRecords$<string | number, any> | undefined;
+  // Renders the items as a tree-select panel. With flat items it behaves like a regular select.
+  @Input() tree = false;
 
   @Output() menuClosed = new EventEmitter();
   @Output() onSelect = new EventEmitter<T>();
@@ -132,7 +131,12 @@ export class CacSelectOptionsComponent<T> implements OnChanges, AfterViewInit, O
   private _instanceOfItems?: 'array' | 'observable';
   private _recentOptionalItems: SelectItem<T>[] = [];
   private _customInput?: HTMLInputElement;
+  // Values of the tree-select items whose children are currently expanded.
+  private _expandedValues = new Set<T>();
+  // Remembers that the tree list last computed was narrowed by a search term.
+  private _searchNarrowedTree = false;
   protected _selectionModel = new SelectionModel<SelectItem<any>>(undefined, true, undefined, (o) => {
+    if (this.tree) return o.value;
     return o.label;
     // const val = o.value;
     // if (typeof val === 'boolean') return val ? BOOLEAN_TRUE : BOOLEAN_FALSE;
@@ -146,10 +150,11 @@ export class CacSelectOptionsComponent<T> implements OnChanges, AfterViewInit, O
   constructor() {
     this.currentItemControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((item) => {
       if (this.multiple) {
-        this.control.setDisplayText((item as any)?.map((t: ItemRecord<T>) => t.label)?.join(', ') ?? '');
-        this.control.setSelectedItems((item as any) ?? []);
+        const items = ((item as any) ?? []) as ItemRecord<T>[];
+        this.control.setDisplayText(this.multipleDisplayText(items));
+        this.control.setSelectedItems(items);
       } else {
-        this.control.setDisplayText(item?.label ?? '');
+        this.control.setDisplayText(this.singleDisplayText(item));
         this.control.setSelectedItems(item ? [item] : []);
       }
     });
@@ -167,55 +172,7 @@ export class CacSelectOptionsComponent<T> implements OnChanges, AfterViewInit, O
       .pipe(
         takeUntilDestroyed(),
         debounceTime(10),
-        map(() => {
-          const originalItems = this.originalItems$.value;
-          // let items = originalItems ? this.role.filterItemRecords(originalItems) : undefined;
-          let items = originalItems;
-          items = items?.concat(this._recentOptionalItems);
-          if (this.categoryControl.value !== undefined && this.categoryControl.value !== null) {
-            items = items?.filter((t) => t.category === this.categoryControl.value);
-          }
-
-          this._selectionModel.setItems(items ?? []);
-          const term = (this.filterControl.value ?? '').replace(/_/gi, '').toLowerCase();
-
-          let result: SelectItem<T>[] | undefined = undefined;
-          if (!items) {
-            result = undefined;
-          } else if (items.length === 0) {
-            result = [];
-          } else if (term.length < this.requiredCharactersForFilter) {
-            result = [...items];
-          } else {
-            result = items.filter((t) => {
-              const label = t.label.toLowerCase();
-              const additional = t.additionalData?.toLowerCase();
-              return this.filterStrategy === 'includes'
-                ? label.includes(term) || (additional && additional.includes(term))
-                : label.startsWith(term) || (additional && additional.startsWith(term));
-            });
-          }
-
-          this._showingOptionalValue.set(false);
-          if (this.optional && term.length > 0 && result && result.length === 0) {
-            result.push({
-              label: `${term}`,
-              value: term as never,
-              optional: true,
-            });
-            this._showingOptionalValue.set(true);
-          }
-
-          if (this.multiple && term.length === 0) {
-            result?.unshift({
-              label: $localize`:@@base.ui.select.selectAll:Select All`,
-              value: undefined as never,
-              type: 'selectAll',
-            });
-          }
-
-          return result;
-        }),
+        map(() => this.computeItems()),
       )
       .subscribe((list) => {
         if (this.isClosing) return;
@@ -318,6 +275,83 @@ export class CacSelectOptionsComponent<T> implements OnChanges, AfterViewInit, O
     this.customInputSub?.unsubscribe();
   }
 
+  isExpanded(item: SelectItem<T>) {
+    return this._expandedValues.has(item.value);
+  }
+
+  // Expands or collapses exactly one level of the hierarchy.
+  private toggleExpanded(item: SelectItem<T>, e?: Event) {
+    e?.stopPropagation();
+    e?.preventDefault();
+    this.setExpanded(item, !this._expandedValues.has(item.value));
+  }
+
+  protected onItemClick(item: SelectItem<T>, e: MouseEvent) {
+    const target = e.target as HTMLElement | null;
+    if (this.tree && target?.closest('.tree-toggle')) {
+      this.toggleExpanded(item, e);
+      return;
+    }
+    this.selectItem(item, e);
+  }
+
+  private setFocusedExpanded(expanded: boolean) {
+    const item = this.indexToItem(this.currentFocusIndex());
+    if (item) {
+      this.setExpanded(item, expanded);
+    }
+  }
+
+  private setExpanded(item: SelectItem<T>, expanded: boolean) {
+    if (item.disabled || !item.children?.length || this.isFiltering()) return;
+
+    if (expanded) {
+      if (this._expandedValues.has(item.value)) return;
+      this._expandedValues.add(item.value);
+    } else {
+      // Collapsing resets the whole subtree so re-expanding starts one level deep.
+      this.collapseSubtree(item);
+    }
+    this.filteredItems$.next(this.computeItems());
+    this.setFocusIndex(item.value);
+  }
+
+  private collapseSubtree(item: ItemRecord<T>) {
+    this._expandedValues.delete(item.value);
+    item.children?.forEach((child) => this.collapseSubtree(child));
+  }
+
+  // While a search narrows the tree, expansion is derived from the matches and toggles are hidden.
+  protected isFiltering() {
+    return this.isSearchActive(this.searchTerm());
+  }
+
+  // The active search term, normalized for matching.
+  private searchTerm() {
+    return (this.filterControl.value ?? '').replace(/_/gi, '').toLowerCase();
+  }
+
+  private isSearchActive(term: string) {
+    return term.length >= this.requiredCharactersForFilter;
+  }
+
+  // Indentation grows by one step per hierarchy level, using a logical property so RTL mirrors it.
+  itemIndent(item: SelectItem<T>) {
+    const depth = item.depth ?? 0;
+    return depth ? `${0.75 + depth * 1.25}rem` : null;
+  }
+
+  // A tree parent is indeterminate while some, but not all, of its enabled descendants are ticked.
+  isIndeterminate(item: SelectItem<T>) {
+    if (!this.multiple || !this.tree || !item.children?.length) return false;
+
+    const descendants = this.enabledDescendants(item);
+    if (!descendants.length) return false;
+
+    const selectedCount = descendants.filter((child) => this._selectionModel.isSelected(child)).length;
+    return selectedCount > 0 && selectedCount < descendants.length;
+  }
+
   selectItem(item: SelectItem<T>, e?: MouseEvent) {
     e?.stopPropagation();
     e?.preventDefault();
@@ -325,6 +359,7 @@ export class CacSelectOptionsComponent<T> implements OnChanges, AfterViewInit, O
       this.invokeTypedItemAction(item);
       return;
     }
+    if (this.tree && item.disabled) return;
     if (this.currentItemControl.value?.value === item.value && !this.multiple) {
       this.close();
     }
@@ -336,7 +371,11 @@ export class CacSelectOptionsComponent<T> implements OnChanges, AfterViewInit, O
       if (item.optional) {
         this._recentOptionalItems.push(item);
       }
-      this._selectionModel.toggle(item);
+      if (this.tree) {
+        this.toggleTreeSelection(item);
+      } else {
+        this._selectionModel.toggle(item);
+      }
       const items = this._selectionModel.selected() as any;
       this.currentItemControl.setValue(items);
       this.onMultiSelect.emit(items);
@@ -376,6 +415,8 @@ export class CacSelectOptionsComponent<T> implements OnChanges, AfterViewInit, O
     this.isOpening = true;
     this.filterControl.reset();
     this.categoryControl.reset();
+    this.revealSelectedItems();
+    this.filteredItems$.next(this.computeItems());
     this.updateSelectionModel();
     this.currentFocusIndex.set(this.itemToIndex(this.control.value));
 
@@ -440,6 +481,12 @@ export class CacSelectOptionsComponent<T> implements OnChanges, AfterViewInit, O
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
       this.focusNextItem();
+    } else if (e.key === 'ArrowRight' && this.tree) {
+      e.preventDefault();
+      this.setFocusedExpanded(true);
+    } else if (e.key === 'ArrowLeft' && this.tree) {
+      e.preventDefault();
+      this.setFocusedExpanded(false);
     } else if (e.key === 'Escape') {
       this.close();
     } else if (e.key === 'Tab') {
@@ -463,6 +510,169 @@ export class CacSelectOptionsComponent<T> implements OnChanges, AfterViewInit, O
         this.filterControl.setValue(value);
       }),
     );
+  }
+
+  private computeItems(): SelectItem<T>[] | undefined {
+    const originalItems = this.originalItems$.value;
+    // let items = originalItems ? this.role.filterItemRecords(originalItems) : undefined;
+    let items = originalItems;
+    items = items?.concat(this._recentOptionalItems);
+    if (this.categoryControl.value !== undefined && this.categoryControl.value !== null) {
+      items = items?.filter((t) => t.category === this.categoryControl.value);
+    }
+
+    // Nested tree nodes are selectable too, so every level participates in the selection model.
+    this._selectionModel.setItems(this.tree ? this.flattenTree(items ?? []) : (items ?? []));
+    const term = this.searchTerm();
+
+    if (this.tree) {
+      if (this.isSearchActive(term)) {
+        this._searchNarrowedTree = true;
+      } else if (this._searchNarrowedTree) {
+        // Leaving the search returns to the collapsed top-level view.
+        this._searchNarrowedTree = false;
+        this._expandedValues.clear();
+      }
+    }
+
+    let result: SelectItem<T>[] | undefined = undefined;
+    if (!items) {
+      result = undefined;
+    } else if (items.length === 0) {
+      result = [];
+    } else if (this.tree) {
+      result = this.isSearchActive(term) ? this.matchingTreeItems(items, term, 0) : this.expandedTreeItems(items, 0);
+    } else if (!this.isSearchActive(term)) {
+      result = [...items];
+    } else {
+      result = items.filter((t) => this.itemMatchesTerm(t, term));
+    }
+
+    this._showingOptionalValue.set(false);
+    if (this.optional && term.length > 0 && result && result.length === 0) {
+      result.push({
+        label: `${term}`,
+        value: term as never,
+        optional: true,
+      });
+      this._showingOptionalValue.set(true);
+    }
+
+    if (this.multiple && term.length === 0) {
+      result?.unshift({
+        label: $localize`:@@base.ui.select.selectAll:Select All`,
+        value: undefined as never,
+        type: 'selectAll',
+      });
+    }
+
+    return result;
+  }
+
+  // Collapsed hierarchy: only expanded branches render their children.
+  private expandedTreeItems(items: ItemRecord<T>[], depth: number): SelectItem<T>[] {
+    const result: SelectItem<T>[] = [];
+    for (const item of items) {
+      result.push({ ...item, depth });
+      if (item.children?.length && this._expandedValues.has(item.value)) {
+        result.push(...this.expandedTreeItems(item.children, depth + 1));
+      }
+    }
+    return result;
+  }
+
+  // Searching shows a node when it matches or leads to a match, so ancestors auto-expand.
+  // Branches without a match are hidden, including non-matching children of a matched node.
+  private matchingTreeItems(items: ItemRecord<T>[], term: string, depth: number): SelectItem<T>[] {
+    const result: SelectItem<T>[] = [];
+    for (const item of items) {
+      const matchingChildren = this.matchingTreeItems(item.children ?? [], term, depth + 1);
+      if (!this.labelMatchesTerm(item, term) && !matchingChildren.length) continue;
+      result.push({ ...item, depth }, ...matchingChildren);
+    }
+    return result;
+  }
+
+  // Tree search matches the item label only, as the location hierarchy defines it.
+  private labelMatchesTerm(item: ItemRecord<T>, term: string) {
+    const label = item.label.toLowerCase();
+    return this.filterStrategy === 'includes' ? label.includes(term) : label.startsWith(term);
+  }
+
+  private flattenTree(items: ItemRecord<T>[], depth = 0): SelectItem<T>[] {
+    const result: SelectItem<T>[] = [];
+    for (const item of items) {
+      result.push({ ...item, depth });
+      if (item.children?.length) {
+        result.push(...this.flattenTree(item.children, depth + 1));
+      }
+    }
+    return result;
+  }
+
+  // Ticking a branch selects the item and every enabled descendant; unticking clears the whole branch.
+  private toggleTreeSelection(item: SelectItem<T>) {
+    const branch = [item, ...this.enabledDescendants(item)];
+
+    if (this._selectionModel.isSelected(item)) {
+      this._selectionModel.deselect(...branch);
+      return;
+    }
+
+    // Replace any already-selected entries for these values so ids never appear twice.
+    const branchIds = new Set(branch.map((node) => node.value));
+    const kept = this._selectionModel.selected().filter((selected) => !branchIds.has(selected.value));
+    this._selectionModel.set(...kept, ...branch);
+  }
+
+  // Descendants that can actually be selected; disabled nodes are skipped at every level.
+  private enabledDescendants(item: ItemRecord<T>): ItemRecord<T>[] {
+    const result: ItemRecord<T>[] = [];
+    for (const child of item.children ?? []) {
+      if (!child.disabled) result.push(child);
+      result.push(...this.enabledDescendants(child));
+    }
+    return result;
+  }
+
+  private itemMatchesTerm(item: ItemRecord<T>, term: string) {
+    const label = item.label.toLowerCase();
+    const additional = item.additionalData?.toLowerCase();
+    return this.filterStrategy === 'includes'
+      ? label.includes(term) || !!additional?.includes(term)
+      : label.startsWith(term) || !!additional?.startsWith(term);
+  }
+
+  // Reopening with a value expands its ancestors so the selected node is visible.
+  private revealSelectedItems() {
+    this._expandedValues.clear();
+    if (!this.tree) return;
+
+    const roots = this.originalItems$.value ?? [];
+    const value = this.control.value;
+    const values: T[] = value instanceof Array ? value : value === null || value === undefined ? [] : [value];
+    for (const selectedValue of values) {
+      const path = this.findPathToValue(roots, selectedValue);
+      path?.slice(0, -1).forEach((node) => this._expandedValues.add(node.value));
+    }
+  }
+
+  private findPathToValue(items: ItemRecord<T>[], value: T): ItemRecord<T>[] | undefined {
+    for (const item of items) {
+      if (item.value === value) return [item];
+      const childPath = item.children?.length ? this.findPathToValue(item.children, value) : undefined;
+      if (childPath) return [item, ...childPath];
+    }
+    return undefined;
+  }
+
+  private findItemByValue(items: ItemRecord<T>[], value: T): ItemRecord<T> | undefined {
+    for (const item of items) {
+      if (item.value === value) return item;
+      const child = item.children?.length ? this.findItemByValue(item.children, value) : undefined;
+      if (child) return child;
+    }
+    return undefined;
   }
 
   private invokeTypedItemAction(item: SelectItem<T>) {
@@ -547,7 +757,8 @@ export class CacSelectOptionsComponent<T> implements OnChanges, AfterViewInit, O
   private setCurrentItemByValue(value: T | null | undefined, emitEvent = true) {
     let currentValue: any = this.valueTypeTransform(value);
     let currentItem: any;
-    const items = [...(this.originalItems$.value ?? []), ...this._recentOptionalItems];
+    // Optional values live at the top level; selected values may be nested at any depth.
+    const roots = [...(this.originalItems$.value ?? []), ...this._recentOptionalItems];
 
     if (value instanceof Array) {
       currentValue = this.multiple ? value : value.length ? value[0] : undefined;
@@ -558,7 +769,7 @@ export class CacSelectOptionsComponent<T> implements OnChanges, AfterViewInit, O
     if (this.multiple && currentValue !== undefined) {
       currentItem = [];
       for (const val of currentValue as any[]) {
-        const item = items.find((t) => t.value === val);
+        const item = this.findItemByValue(roots, val);
         if (item) {
           currentItem.push(item);
         }
@@ -566,7 +777,7 @@ export class CacSelectOptionsComponent<T> implements OnChanges, AfterViewInit, O
       // currentItem = items.filter((t) => currentValue?.includes(t.value));
       if (currentItem.length === 0) currentItem = undefined;
     } else {
-      currentItem = items.find((t) => t.value === currentValue);
+      currentItem = this.findItemByValue(roots, currentValue);
     }
 
     if ((currentValue === null || currentValue === undefined || currentValue?.length === 0) && !currentItem) {
@@ -596,6 +807,18 @@ export class CacSelectOptionsComponent<T> implements OnChanges, AfterViewInit, O
     this.control.markAsDirty();
     this.filterControl.markAsDirty();
     this.control.emitStatus();
+  }
+
+  private singleDisplayText(item: SelectItem<T> | null | undefined) {
+    if (!item) return '';
+    return (this.tree ? item.displayLabel : undefined) ?? item.label ?? '';
+  }
+
+  private multipleDisplayText(items: ItemRecord<T>[]) {
+    if (this.tree) {
+      return items.length ? $localize`:@@base.ui.treeSelect.nSelected:${items.length}:count: selected` : '';
+    }
+    return items.map((t) => t.label).join(', ');
   }
 
   // Based on 'multiple' property, we convert our value between Array and Pure: T <=> T[]

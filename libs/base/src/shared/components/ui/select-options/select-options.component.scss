@@ -17,6 +17,23 @@
   &.option-focused.option-selected {
     @apply bg-surface-container-high text-primary-500 #{!important};
   }
+  &.option-disabled {
+    cursor: not-allowed;
+  }
+}
+
+.tree-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 0;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  @apply border border-outline-variant text-outline;
 }
 
 ::ng-deep .options-menu {

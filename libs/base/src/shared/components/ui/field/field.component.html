@@ -43,7 +43,7 @@
       <mat-icon matPrefix class="w-6 h-6" [svgIcon]="prefixIcon"></mat-icon>
     }
     <!-- Inputs -->
-    @switch (controlType) {
+    @switch (fieldInputKind) {
       @default {
         <input
           #InputElement
@@ -102,6 +102,7 @@
           [showIcons]="showIcons"
           [categories]="categories"
           [menuClass]="menuClass"
+          [tree]="controlType === 'tree-select'"
           (onSelect)="onSelect.emit($event)"
           (onMultiSelect)="onSelectOptionsMultiple($event)"
         ></cac-select-options>
@@ -205,7 +206,7 @@
             ? 'hide-clear'
             : ''
         }} {{
-          !isFocused() && controlType !== 'select' && controlType !== 'date' && controlType !== 'file' ? 'opacity-0 pointer-events-none' : ''
+          !isFocused() && !isSelectControl && controlType !== 'date' && controlType !== 'file' ? 'opacity-0 pointer-events-none' : ''
         }}"
         size="1.5rem"
         (mousedown)="$event.preventDefault()"
@@ -243,7 +244,7 @@
         [svgIcon]="(showPassword$ | async) ? 'eye' : 'eye-slash'"
       ></mat-icon>
     }
-    @if (controlType === 'select' && !state.isReadonly) {
+    @if (isSelectControl && !state.isReadonly) {
       <mat-icon class="w-4 text-inherit" matSuffix svgIcon="dropdown"></mat-icon>
     }
     @if (controlType === 'input' && inputType === 'number') {
