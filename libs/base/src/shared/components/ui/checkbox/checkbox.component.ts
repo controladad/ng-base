@@ -16,6 +16,11 @@ export class CacCheckboxComponent implements OnChanges {
   @Input() label?: string;
   @Input() checked = this.control.value;
   @Input() indeterminate = false;
+  /**
+   * Position of the checkbox in the Tab order. Set it to -1 to keep the checkbox
+   * out of the Tab order; it can still be clicked and focused programmatically.
+   */
+  @Input() tabIndex = 0;
   @Output() onChange = new EventEmitter<boolean>();
 
   ngOnChanges(changes: SimpleChanges) {

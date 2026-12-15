@@ -6,6 +6,9 @@
       class="options-menu-panel"
       (click)="$event.stopPropagation()"
       (keydown)="onFilterKeyDown($event)"
+      cacSpaceToggle
+      (cacSpaceToggle)="selectFocusedItem()"
+      [cacSpaceToggleSuppressed]="hasFilterText()"
       tabindex="0"
     >
       @if (searchable || tree) {
@@ -15,6 +18,9 @@
             #FilterInput
             [formControl]="filterControl"
             (keydown)="onFilterKeyDown($event)"
+            cacSpaceToggle
+            (cacSpaceToggle)="selectFocusedItem()"
+            [cacSpaceToggleSuppressed]="hasFilterText()"
             class="unicode-normal"
             [placeholder]="optional ? SEARCH_OR_ADD_TEXT : SEARCH_TEXT"
           />

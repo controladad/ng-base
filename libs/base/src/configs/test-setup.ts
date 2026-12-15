@@ -1,8 +1,19 @@
-// @ts-expect-error https://thymikee.github.io/jest-preset-angular/docs/getting-started/test-environment
-globalThis.ngJest = {
-  testEnvironmentOptions: {
-    errorOnUnknownElements: true,
-    errorOnUnknownProperties: true,
-  },
-};
-import 'jest-preset-angular/setup-jest';
+import { setupZoneTestEnv } from 'jest-preset-angular/setup-env/zone';
+import { randomUUID } from 'node:crypto';
+import '@angular/localize/init';
+
+// jsdom does not expose crypto.randomUUID, which the library relies on for generated ids.
+if (!globalThis.crypto) {
+  Object.defineProperty(globalThis, 'crypto', { value: {}, configurable: true });
+}
+if (typeof globalThis.crypto.randomUUID !== 'function') {
+  Object.defineProperty(globalThis.crypto, 'randomUUID', {
+    value: randomUUID,
+    configurable: true,
+  });
+}
+
+setupZoneTestEnv({
+  errorOnUnknownElements: true,
+  errorOnUnknownProperties: true,
+});

@@ -34,6 +34,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { merge } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { OverlayRef } from '@angular/cdk/overlay';
+import { Directionality } from '@angular/cdk/bidi';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { CacCheckboxComponent } from '../checkbox';
@@ -42,6 +43,9 @@ import { SelectionModel } from '../../../classes';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { CacChipsGroupComponent } from '../chips-group';
 import { CacChipsComponent } from '../chips';
+// Imported from its own file rather than the directives barrel: loading the barrel
+// here (from the components barrel graph) leaves the field component undefined.
+import { SpaceToggleDirective } from '../../../directives/space-toggle.directive';
 import { formControl, FormControlExtended, isFormControlExtended } from '@al00x/forms';
 
 interface SelectItem<T> extends ItemRecord<T> {
@@ -72,12 +76,14 @@ const FILTER_DEBOUNCE_MAX = 250;
     MatButtonToggleModule,
     CacChipsGroupComponent,
     CacChipsComponent,
+    SpaceToggleDirective,
   ],
   templateUrl: './select-options.component.html',
   styleUrls: ['./select-options.component.scss'],
 })
 export class CacSelectOptionsComponent<T> implements OnChanges, AfterViewInit, OnDestroy {
   destroyRef = inject(DestroyRef);
+  private readonly directionality = inject(Directionality);
 
   readonly SEARCH_OR_ADD_TEXT = $localize`:@@base.ui.select.searchOrAddValue:Search Or Add A Value...`;
   readonly SEARCH_TEXT = $localize`:@@base.ui.select.search:Search In Items ...`;
@@ -297,23 +303,23 @@ export class CacSelectOptionsComponent<T> implements OnChanges, AfterViewInit, O
 
   private setFocusedExpanded(expanded: boolean) {
     const item = this.indexToItem(this.currentFocusIndex());
-    if (item) {
-      this.setExpanded(item, expanded);
-    }
+    return item ? this.setExpanded(item, expanded) : false;
   }
 
   private setExpanded(item: SelectItem<T>, expanded: boolean) {
-    if (item.disabled || !item.children?.length || this.isFiltering()) return;
+    if (item.disabled || !item.children?.length || this.isFiltering()) return false;
 
     if (expanded) {
-      if (this._expandedValues.has(item.value)) return;
+      if (this._expandedValues.has(item.value)) return false;
       this._expandedValues.add(item.value);
     } else {
+      if (!this._expandedValues.has(item.value)) return false;
       // Collapsing resets the whole subtree so re-expanding starts one level deep.
       this.collapseSubtree(item);
     }
     this.filteredItems$.next(this.computeItems());
     this.setFocusIndex(item.value);
+    return true;
   }
 
   private collapseSubtree(item: ItemRecord<T>) {
@@ -467,6 +473,15 @@ export class CacSelectOptionsComponent<T> implements OnChanges, AfterViewInit, O
     this.scrollToFocusedIndex();
   }
 
+  // The one place where Space means two things. In this popover Space selects the
+  // highlighted option, like Enter, but only while the search box is empty: once the
+  // user has typed, Space must stay a character so multi-word Location names and
+  // Location paths can still be searched. The raw contents are checked on purpose —
+  // any typed character keeps Space a character, even before the search min length.
+  protected hasFilterText() {
+    return !!(this.filterControl.value ?? '').length;
+  }
+
   onFilterKeyDown(e: KeyboardEvent) {
     if (!this.trigger.menuOpen) return;
 
@@ -481,12 +496,10 @@ export class CacSelectOptionsComponent<T> implements OnChanges, AfterViewInit, O
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
       this.focusNextItem();
-    } else if (e.key === 'ArrowRight' && this.tree) {
-      e.preventDefault();
-      this.setFocusedExpanded(true);
-    } else if (e.key === 'ArrowLeft' && this.tree) {
-      e.preventDefault();
-      this.setFocusedExpanded(false);
+    } else if (e.key === 'ArrowRight' && this.tree && !this.isFiltering()) {
+      if (this.setFocusedExpanded(this.directionality.value !== 'rtl')) e.preventDefault();
+    } else if (e.key === 'ArrowLeft' && this.tree && !this.isFiltering()) {
+      if (this.setFocusedExpanded(this.directionality.value === 'rtl')) e.preventDefault();
     } else if (e.key === 'Escape') {
       this.close();
     } else if (e.key === 'Tab') {
