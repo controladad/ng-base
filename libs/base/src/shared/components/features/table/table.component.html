@@ -84,7 +84,9 @@
 
         @if (groupByProp) {
          <ng-container matColumnDef="groupHeader">
-            <td colspan="999" mat-cell *matCellDef="let group"><strong>{{group.originalItem?.[groupByProp]}}</strong></td>
+            <td colspan="999" mat-cell *matCellDef="let group">
+              <strong [title]="options().groupByTooltip?.(group.originalItem) || group.originalItem?.[groupByProp]">{{group.originalItem?.[groupByProp]}}</strong>
+            </td>
           </ng-container>
 
           <tr

@@ -186,6 +186,7 @@ export interface TableOptions<T extends object> {
   };
 
   groupByProp?: string;
+  groupByTooltip?: (item: T) => string | null | undefined;
 
   transformRequest?: (request: DataGetRequest) => DataGetRequest;
 
