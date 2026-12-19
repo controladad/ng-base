@@ -190,6 +190,41 @@ describe('CacFieldComponent tree-select', () => {
     return panel!;
   }
 
+  // Mimics a browser click: mousedown focuses the closest focusable element before click fires.
+  function clickLikeBrowser(target: HTMLElement) {
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    target.dispatchEvent(down);
+    if (!down.defaultPrevented) {
+      target.closest<HTMLElement>('button, input, [tabindex]')?.focus();
+    }
+    target.click();
+    fixture.detectChanges();
+  }
+
+  function pressKeyOnFocusedElement(key: string) {
+    const target = document.activeElement;
+    expect(target).toBeTruthy();
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+    target!.dispatchEvent(event);
+    fixture.detectChanges();
+    return event;
+  }
+
+  // Dispatches Space to whatever currently has focus and applies the browser's
+  // default activation for a focused button when the keydown was not prevented.
+  async function pressSpaceOnFocusedElement() {
+    const target = document.activeElement as HTMLElement | null;
+    expect(target).toBeTruthy();
+    const event = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+    target!.dispatchEvent(event);
+    fixture.detectChanges();
+    if (!event.defaultPrevented && target instanceof HTMLButtonElement) {
+      target.click();
+    }
+    await settle();
+    return event;
+  }
+
   it('lists every flat item and selects a single value with its display label', async () => {
     createField({
       items: [
@@ -773,6 +808,78 @@ describe('CacFieldComponent tree-select', () => {
     expect(headerText()).toContain('0 Item(s) Selected');
   });
 
+  it('clears everything when Select All is clicked while indeterminate and clicked again', async () => {
+    createField({
+      multiple: true,
+      items: [
+        { label: 'Downtown', value: 1 },
+        { label: 'Uptown', value: 2 },
+        { label: 'Suburb', value: 3 },
+      ],
+    });
+    await openPanel();
+    expect(rowLabels()).toEqual(['Select All', 'Downtown', 'Uptown', 'Suburb']);
+    await settleDeferredFocus();
+
+    const allCheckbox = () => checkboxOf('Select All');
+
+    // Ticking one item by hand leaves Select All indeterminate.
+    rowByLabel('Uptown')!.click();
+    await settle();
+    expect(allCheckbox().indeterminate).toBe(true);
+    expect(allCheckbox().checked).toBe(false);
+    expect(headerText()).toContain('1 Item(s) Selected');
+
+    // Clicking the indeterminate Select All selects every item.
+    rowByLabel('Select All')!.click();
+    await settle();
+    expect(itemRows().map((row) => row.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(allCheckbox().indeterminate).toBe(false);
+    expect(allCheckbox().checked).toBe(true);
+    expect(headerText()).toContain('3 Item(s) Selected');
+
+    // Clicking it again clears every item.
+    rowByLabel('Select All')!.click();
+    await settle();
+    expect(itemRows().map((row) => row.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked)).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    expect(allCheckbox().indeterminate).toBe(false);
+    expect(allCheckbox().checked).toBe(false);
+    expect(headerText()).toContain('0 Item(s) Selected');
+  });
+
+  it('clears every tree branch when Select All is clicked while indeterminate and clicked again', async () => {
+    createField({ multiple: true, items: NESTED_ITEMS });
+    await openPanel();
+    await settleDeferredFocus();
+
+    const allCheckbox = () => checkboxOf('Select All');
+
+    rowByLabel('Tehran')!.click();
+    await settle();
+    expect(allCheckbox().indeterminate).toBe(true);
+    expect(headerText()).toContain('5 Item(s) Selected');
+
+    rowByLabel('Select All')!.click();
+    await settle();
+    expect(allCheckbox().indeterminate).toBe(false);
+    expect(allCheckbox().checked).toBe(true);
+    expect(headerText()).toContain('6 Item(s) Selected');
+
+    rowByLabel('Select All')!.click();
+    await settle();
+    expect(allCheckbox().indeterminate).toBe(false);
+    expect(allCheckbox().checked).toBe(false);
+    expect(headerText()).toContain('0 Item(s) Selected');
+  });
+
   it('selects a parent Location and its branch with Space', async () => {
     createField({ multiple: true, items: NESTED_ITEMS });
     await openPanel();
@@ -796,6 +903,42 @@ describe('CacFieldComponent tree-select', () => {
     expect(checkboxOf('Uptown').checked).toBe(true);
     expect(checkboxOf('Isfahan').checked).toBe(false);
     expect(headerText()).toContain('5 Item(s) Selected');
+  });
+
+  it('selects only the highlighted child with Space after expanding with the toggle button', async () => {
+    createField({
+      multiple: true,
+      items: [
+        {
+          label: 'Tehran',
+          value: 1,
+          children: [
+            { label: 'Downtown', value: 2 },
+            { label: 'Uptown', value: 3 },
+          ],
+        },
+        { label: 'Isfahan', value: 4 },
+      ],
+    });
+    await openPanel();
+    await settleDeferredFocus();
+
+    clickLikeBrowser(toggleOf('Tehran')!);
+    await settleDeferredFocus();
+    expect(rowLabels()).toEqual(['Select All', 'Tehran', 'Downtown', 'Uptown', 'Isfahan']);
+    expect(document.activeElement).toBe(rowByLabel('Tehran'));
+
+    pressKeyOnFocusedElement('ArrowDown');
+    expect(rowByLabel('Downtown')!.classList.contains('option-focused')).toBe(true);
+    expect(document.activeElement).toBe(rowByLabel('Downtown'));
+
+    await pressSpaceOnFocusedElement();
+
+    expect(checkboxOf('Downtown').checked).toBe(true);
+    expect(checkboxOf('Tehran').checked).toBe(false);
+    expect(checkboxOf('Uptown').checked).toBe(false);
+    expect(checkboxOf('Isfahan').checked).toBe(false);
+    expect(headerText()).toContain('1 Item(s) Selected');
   });
 
   it('does nothing with Space on a disabled option', async () => {

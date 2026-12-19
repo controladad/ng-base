@@ -96,6 +96,7 @@
                   [disabled]="tree && !!item.disabled"
                   [style.padding-inline-start]="itemIndent(item)"
                   [attr.data-depth]="item.depth ?? 0"
+                  [title]="tree ? (item.displayLabel || item.label) : null"
                   [attr.aria-expanded]="tree && item.children?.length && !isFiltering() ? isExpanded(item) : null"
                   (click)="onItemClick(item, $event)"
                 >

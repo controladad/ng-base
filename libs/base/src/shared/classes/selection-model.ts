@@ -41,7 +41,16 @@ export class SelectionModel<T> {
 
   public select(...items: T[]) {
     if (this._multiple) {
-      this.set(...[...new Set([...this.selected(), ...items])]);
+      const selected = this.selected();
+      const selectedIds = new Set(selected.map(this._itemToId));
+      const additions: T[] = [];
+      for (const item of items) {
+        const id = this._itemToId(item);
+        if (selectedIds.has(id)) continue;
+        selectedIds.add(id);
+        additions.push(item);
+      }
+      this.set(...selected, ...additions);
     } else if (items.length) {
       // this.clear();
       this.set(items[0]);

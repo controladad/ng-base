@@ -461,6 +461,7 @@ export class CacSelectOptionsComponent<T> implements OnChanges, AfterViewInit, O
       newIndex = 0;
     }
     this.currentFocusIndex.set(newIndex);
+    this.focusFocusedRow();
     this.scrollToFocusedIndex();
   }
   focusPrevItem() {
@@ -470,7 +471,20 @@ export class CacSelectOptionsComponent<T> implements OnChanges, AfterViewInit, O
       newIndex = length - 1;
     }
     this.currentFocusIndex.set(newIndex);
+    this.focusFocusedRow();
     this.scrollToFocusedIndex();
+  }
+
+  // Moves DOM focus to the highlighted row so native activation (Space) selects that row.
+  private focusFocusedRow() {
+    const container = this.containerEl?.nativeElement;
+    const row = container?.children.item(this.currentFocusIndex()) as HTMLElement | null;
+    if (row && !row.hasAttribute('disabled')) {
+      row.focus();
+    } else {
+      // Disabled rows cannot receive focus; keep keyboard events on the panel so Space stays a no-op.
+      this.panelEl?.nativeElement.focus();
+    }
   }
 
   // The one place where Space means two things. In this popover Space selects the
