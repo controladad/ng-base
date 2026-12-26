@@ -10,6 +10,7 @@
   <td mat-cell *matCellDef="let row; let i = index" style="width: 3rem">
     <cac-checkbox
       [checked]="options.selectionModel!.selectedIds()[row.id]"
+      [tabIndex]="-1"
       (onChange)="onSelect.emit({row: row, state: $event})"
     ></cac-checkbox>
   </td>

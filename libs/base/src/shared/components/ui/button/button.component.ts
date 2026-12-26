@@ -1,8 +1,6 @@
 import {
-  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   EventEmitter,
   HostBinding,
   HostListener,
@@ -14,7 +12,6 @@ import {
   Output,
   signal,
   SimpleChanges,
-  ViewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
@@ -60,9 +57,7 @@ export const BUTTON_COMPONENT_CONFIG = new InjectionToken<Partial<ButtonComponen
     CacIconComponent
 ],
 })
-export class CacButtonComponent implements OnInit, AfterViewInit, OnChanges {
-  @ViewChild('Button', { read: ElementRef }) btnElement?: ElementRef<HTMLButtonElement>;
-
+export class CacButtonComponent implements OnInit, OnChanges {
   private readonly permissionService = inject(PermissionService);
   
   @Input() icon?: string;
@@ -119,13 +114,6 @@ export class CacButtonComponent implements OnInit, AfterViewInit, OnChanges {
   ngOnInit() {
     this.setTheme();
     this.checkPermission();
-  }
-
-  ngAfterViewInit() {
-    setTimeout(() => {
-      // Angular... doesn't bind tabIndex in template!
-      this.btnElement!.nativeElement.tabIndex = this.tab;
-    }, 5);
   }
 
   ngOnChanges(changes: SimpleChanges) {

@@ -74,7 +74,7 @@ import {
   CacSkeletonComponent
 } from '../../ui';
 import { CacPrintableTableComponent } from '../printable-table';
-import { ForNumberDirective } from '../../../directives';
+import { ForNumberDirective, SpaceToggleDirective } from '../../../directives';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { CdkTableDataSourceInput } from '@angular/cdk/table';
@@ -196,6 +196,7 @@ export function table<T extends object>(options?: TableOptions<T>): TableClass<T
     CacPrintableTableComponent,
     NgxSkeletonLoaderModule,
     ForNumberDirective,
+    SpaceToggleDirective,
     CacSkeletonComponent,
     MatProgressBarModule,
     CacTableFormMenuComponent,
@@ -657,6 +658,12 @@ export class CacTableComponent<T extends object> implements OnInit, OnChanges, A
   protected onItemSelection(item: T, checked: boolean) {
     checked ? this.options().selectionModel?.select(item) : this.options().selectionModel!.deselect(item);
     // this.cdr.detectChanges();
+  }
+
+  protected onRowSpaceToggle(row: TableRow<T>) {
+    const selection = this.options().selectionModel;
+    if (!this.options().selectable || !selection) return;
+    this.onItemSelection(row.originalItem, !selection.isSelected(row.originalItem));
   }
 
   private invokeAdapter(data: DataGetRequest) {

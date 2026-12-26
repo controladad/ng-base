@@ -63,6 +63,13 @@
         @apply bg-primary-100;
       }
 
+      .mat-mdc-row:focus-visible {
+        outline: 3px solid var(--tertiary-600) !important;
+        outline-offset: -3px !important;
+        background-color: var(--tertiary-50) !important;
+        box-shadow: inset 0 0 0 1px var(--tertiary-600);
+      }
+
       .status-type-col {
         @apply border border-outline px-3 py-0.5 bg-white font-medium rounded-1;
         min-width: 4.5rem;

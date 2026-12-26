@@ -78,6 +78,10 @@
           mat-row
           *matRowDef="let row; let col; columns: columnsLabels()"
           [attr.data-id]="row.originalItem.id"
+          [attr.tabindex]="options().selectable ? 0 : null"
+          cacSpaceToggle
+          [cacSpaceToggleSuppressed]="!options().selectable"
+          (cacSpaceToggle)="onRowSpaceToggle(row)"
         ></tr>
 
         @let groupByProp = options().groupByProp;

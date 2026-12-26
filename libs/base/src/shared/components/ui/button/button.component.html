@@ -3,9 +3,9 @@
   [matTooltip]="insufficientPermission() ? INSUFFICIENT_PERMISSION_TEXT: ''"
   >
   <button
-    #Button
     mat-flat-button
     class="ui-button-inherit-parent ui-button"
+    [attr.tabindex]="tab"
     [disabled]="(disabled ?? false) || loading() || insufficientPermission()"
     [ngStyle]="{ padding: padding }"
     (click)="onClickEvent($event)"

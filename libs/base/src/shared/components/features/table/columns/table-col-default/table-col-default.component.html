@@ -38,6 +38,7 @@
       }
       @case ('status') {
         <button
+          [attr.tabindex]="options.selectable ? -1 : null"
           class="status-type-col {{
             (
               colData.isValueTrue$
@@ -58,7 +59,7 @@
         </button>
       }
       @case ('tag') {
-        <button class="tag-type-col {{ dynamicClass }}">
+        <button [attr.tabindex]="options.selectable ? -1 : null" class="tag-type-col {{ dynamicClass }}">
           <ng-container
             [ngTemplateOutlet]="CellValue"
             [ngTemplateOutletContext]="{
@@ -82,6 +83,7 @@
           class="button-type-col {{ dynamicClass }}"
           padding="0"
           appearance="text"
+          [tab]="options.selectable ? -1 : 0"
           (onClick)="col.onClick?.(row.originalItem, $event)"
         >
           <ng-container
