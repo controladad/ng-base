@@ -44,14 +44,25 @@ export function GetOfflineAdapterRequest<T>(request$: Observable<T[]>, options?:
               ? false
               : dateFns.isValid(dateValue) && (filterValueString.includes('/') || filterValueString.includes('-'));
           switch (filter.type) {
-            case 'contains':
+            case 'contains': {
+              const filterValue = typeof filter.value === 'string' ? filter.value.trim() : filter.value;
+              if (filterValue === undefined || filterValue === null || filterValue === '') {
+                break;
+              }
               data = data.filter((x: any) => {
                 const itemValue = getObjectByPath(x, filter.key);
-                return filter.value instanceof Array
-                  ? filter.value.every((term) => itemValue.includes(term))
-                  : itemValue.includes(filter.value);
+                if (Array.isArray(itemValue)) {
+                  return filterValue instanceof Array
+                    ? filterValue.every((term) => itemValue.includes(term))
+                    : itemValue.includes(filterValue);
+                }
+                const itemValueString = itemValue === null || itemValue === undefined ? '' : String(itemValue);
+                return filterValue instanceof Array
+                  ? filterValue.every((term) => itemValueString.includes(String(term)))
+                  : itemValueString.includes(String(filterValue));
               });
               break;
+            }
             case 'equal':
               data = isDate
                 ? data.filter((x: any) => {
